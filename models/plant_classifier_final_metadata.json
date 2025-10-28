@@ -1,0 +1,26 @@
+{
+  "model_name": "plant_classifier_final",
+  "timestamp": "20251027_112724",
+  "architecture": "resnet34",
+  "input_size": [
+    224,
+    224
+  ],
+  "num_classes": 2,
+  "classes": [
+    "dandelion",
+    "grass"
+  ],
+  "metrics": {
+    "val_accuracy": 0.5921,
+    "val_error_rate": 0.4079,
+    "note": "Best model from training with early stopping"
+  },
+  "training": {
+    "epochs_phase1": 8,
+    "epochs_phase2": 1,
+    "learning_rate": 0.01,
+    "augmentation": "aggressive",
+    "batch_size": 32
+  }
+}

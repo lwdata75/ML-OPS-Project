@@ -1,0 +1,82 @@
+# Docker ignore file - exclude unnecessary files from build context
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Data files (except model)
+data/processed/
+data/raw/
+data/test_images/
+*.csv
+
+# MLflow
+mlruns/
+mlflow.db
+
+# Docker
+docker-compose*.yml
+Dockerfile*
+
+# Git
+.git/
+.gitignore
+
+# Documentation
+*.md
+docs/
+
+# Tests
+tests/
+test_*.py
+*_test.py
+
+# GitHub
+.github/
+
+# Kubernetes
+k8s/
+kubernetes/
+
+# Student materials
+student_tutorial/
+
+# Streamlit
+streamlit_app.py
+streamlit_app_backup.py
+
+# Logs
+*.log
+logs/

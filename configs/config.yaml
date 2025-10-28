@@ -1,0 +1,123 @@
+# MLOps Project Configuration
+
+# Project Info
+project:
+  name: "plant-classification-mlops"
+  version: "1.0.0"
+  description: "Binary classification: Dandelion vs Grass"
+
+# Paths
+paths:
+  data_root: "data"
+  raw_data: "data/raw"
+  processed_data: "data/processed"
+  feature_store: "data/feature_store"
+  models: "models"
+  logs: "logs"
+  csv_dandelion: "dandelion.csv"
+  csv_grass: "grass.csv"
+
+# Database Configuration
+database:
+  type: "postgresql"
+  host: "localhost"
+  port: 5432
+  name: "plants_db"
+  user: "plants_user"
+  password: "plants_password"
+  table_name: "plants_data"
+
+# S3/Minio Configuration
+s3:
+  endpoint: "http://localhost:9000"
+  access_key: "minioadmin"
+  secret_key: "minioadmin"
+  bucket_name: "plant-models"
+  images_bucket: "plant-images"
+  region: "us-east-1"
+  secure: false
+
+# MLflow Configuration
+mlflow:
+  tracking_uri: "http://localhost:5000"
+  experiment_name: "plant-classification"
+  artifact_location: "s3://plant-models/mlflow-artifacts"
+
+# Data Processing
+data_processing:
+  image_size: [224, 224]
+  batch_size: 32
+  train_split: 0.8
+  val_split: 0.1
+  test_split: 0.1
+  random_seed: 42
+  num_workers: 4
+  max_download_retries: 3
+  download_timeout: 30
+  valid_extensions: [".jpg", ".jpeg", ".png"]
+
+# Model Configuration
+model:
+  architecture: "resnet34"  # Options: resnet18, resnet34, resnet50, efficientnet
+  pretrained: true
+  num_classes: 2
+  freeze_backbone: false
+  learning_rate: 0.01
+  weight_decay: 0.01
+  epochs: 15
+  early_stopping_patience: 5
+
+# API Configuration
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: false
+  log_level: "info"
+
+# WebApp Configuration
+webapp:
+  host: "0.0.0.0"
+  port: 8501
+  theme: "light"
+
+# Monitoring
+monitoring:
+  prometheus_port: 9090
+  grafana_port: 3000
+  enable_logging: true
+  log_level: "INFO"
+
+# Airflow Configuration
+airflow:
+  dag_schedule: "0 2 * * *"  # Daily at 2 AM
+  max_active_runs: 1
+  catchup: false
+  retries: 3
+  retry_delay_minutes: 5
+
+# Kubernetes
+kubernetes:
+  namespace: "mlops-plants"
+  replicas: 3
+  max_replicas: 10
+  min_replicas: 1
+  cpu_request: "500m"
+  memory_request: "512Mi"
+  cpu_limit: "2000m"
+  memory_limit: "2Gi"
+
+# Feature Store
+feature_store:
+  type: "file"  # Options: file, feast
+  format: "parquet"
+  enable: true
+
+# Continuous Training Triggers
+continuous_training:
+  enable: true
+  triggers:
+    new_data_threshold: 100  # Min new images
+    performance_threshold: 0.85  # Min F1 score
+    schedule: "0 0 * * 0"  # Weekly on Sunday
+    drift_threshold: 0.1

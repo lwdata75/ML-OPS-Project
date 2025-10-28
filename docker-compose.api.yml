@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  plant-classifier-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: plant-classifier-api:latest
+    container_name: plant-classifier-api
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MODEL_PATH=models/plant_classifier_final.pkl
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - mlops-network
+
+networks:
+  mlops-network:
+    driver: bridge

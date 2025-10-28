@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: plant-classifier-config
+  namespace: mlops
+data:
+  MODEL_PATH: "models/plant_classifier_final.pkl"
+  API_HOST: "0.0.0.0"
+  API_PORT: "8000"
+  API_RELOAD: "false"
+  LOG_LEVEL: "INFO"

@@ -1,0 +1,87 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+venv/
+env/
+ENV/
+
+# Data
+data/raw/*.jpg
+data/raw/*.jpeg
+data/raw/*.png
+data/processed/*.jpg
+data/processed/*.jpeg
+data/processed/*.png
+*.csv
+!dandelion.csv
+!grass.csv
+
+# Models
+models/*.pth
+models/*.pkl
+models/*.h5
+models/*.onnx
+
+# MLflow
+mlruns/
+mlartifacts/
+
+# Airflow
+airflow/logs/
+airflow/__pycache__/
+airflow.cfg
+airflow.db
+airflow-webserver.pid
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Docker
+*.log
+
+# Environment
+.env
+.env.local
+secrets/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Logs
+logs/
+*.log

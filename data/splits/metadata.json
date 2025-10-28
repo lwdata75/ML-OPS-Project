@@ -1,0 +1,24 @@
+{
+  "creation_date": "2025-10-27T09:43:09.950383",
+  "total_images": 759,
+  "train_size": 607,
+  "val_size": 76,
+  "test_size": 76,
+  "image_size": [
+    224,
+    224
+  ],
+  "preprocessing_stats": {
+    "total": 759,
+    "valid": 759,
+    "invalid": 0,
+    "corrupted": 0,
+    "wrong_format": 0,
+    "too_small": 0,
+    "valid_rate": 100.0
+  },
+  "label_distribution": {
+    "grass": 394,
+    "dandelion": 365
+  }
+}

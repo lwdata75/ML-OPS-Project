@@ -3,7 +3,7 @@ FastAPI application for plant classification
 """
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
@@ -11,6 +11,10 @@ import logging
 import os
 from datetime import datetime
 import time
+
+# Prometheus metrics
+from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
+from prometheus_client import CollectorRegistry
 
 from .model_handler import ModelHandler
 
@@ -21,6 +25,60 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# Initialize Prometheus metrics
+registry = CollectorRegistry()
+
+# Request metrics
+api_requests_total = Counter(
+    'api_requests_total',
+    'Total API requests',
+    ['method', 'endpoint', 'status'],
+    registry=registry
+)
+
+api_request_duration = Histogram(
+    'api_request_duration_seconds',
+    'API request duration',
+    ['method', 'endpoint'],
+    registry=registry,
+    buckets=(0.01, 0.05, 0.1, 0.5, 1.0, 2.0, 5.0, 10.0)
+)
+
+# Model metrics
+model_inference_duration = Histogram(
+    'model_inference_duration_seconds',
+    'Model inference duration',
+    registry=registry,
+    buckets=(0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0)
+)
+
+model_predictions_total = Counter(
+    'model_predictions_total',
+    'Total model predictions',
+    ['predicted_class', 'confidence_level'],
+    registry=registry
+)
+
+model_accuracy_gauge = Gauge(
+    'model_accuracy',
+    'Current model accuracy',
+    registry=registry
+)
+
+model_loaded_gauge = Gauge(
+    'model_loaded',
+    'Model loaded status (1=loaded, 0=not loaded)',
+    registry=registry
+)
+
+# Error metrics
+api_errors_total = Counter(
+    'api_errors_total',
+    'Total API errors',
+    ['error_type'],
+    registry=registry
+)
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -42,6 +100,30 @@ app.add_middleware(
 
 # Global model handler
 model_handler: Optional[ModelHandler] = None
+
+
+# Middleware for request tracking
+@app.middleware("http")
+async def track_requests(request, call_next):
+    start_time = time.time()
+    
+    response = await call_next(request)
+    
+    duration = time.time() - start_time
+    
+    # Record metrics
+    api_requests_total.labels(
+        method=request.method,
+        endpoint=request.url.path,
+        status=response.status_code
+    ).inc()
+    
+    api_request_duration.labels(
+        method=request.method,
+        endpoint=request.url.path
+    ).observe(duration)
+    
+    return response
 
 
 # Response models
@@ -145,12 +227,34 @@ async def predict(file: UploadFile = File(...)):
         image_bytes = await file.read()
         logger.info(f"Received file: {file.filename}, size: {len(image_bytes)} bytes")
         
-        # Make prediction
+        # Make prediction with timing
+        start_time = time.time()
         result = model_handler.predict(image_bytes)
+        inference_time = time.time() - start_time
+        
+        # Record metrics
+        model_inference_duration.observe(inference_time)
+        
+        # Determine confidence level
+        confidence = result['confidence']
+        if confidence >= 0.9:
+            confidence_level = 'high'
+        elif confidence >= 0.7:
+            confidence_level = 'medium'
+        else:
+            confidence_level = 'low'
+        
+        model_predictions_total.labels(
+            predicted_class=result['prediction'],
+            confidence_level=confidence_level
+        ).inc()
         
         return result
         
     except Exception as e:
+        # Record error
+        api_errors_total.labels(error_type=type(e).__name__).inc()
+        
         error_msg = f"{type(e).__name__}: {str(e)}" if str(e) else f"{type(e).__name__} (no message)"
         logger.error(f"Prediction error: {error_msg}", exc_info=True)
         raise HTTPException(
@@ -265,6 +369,30 @@ async def get_classes():
         "classes": model_handler.model_info.get('classes', []),
         "num_classes": model_handler.model_info.get('num_classes', 0)
     }
+
+
+@app.get("/metrics", tags=["Monitoring"])
+async def metrics():
+    """
+    Prometheus metrics endpoint
+    
+    Returns:
+        Prometheus-formatted metrics
+    """
+    # Update model status gauge
+    if model_handler and model_handler.model:
+        model_loaded_gauge.set(1)
+        # Update model accuracy if available
+        if 'accuracy' in model_handler.model_info.get('metadata', {}):
+            model_accuracy_gauge.set(model_handler.model_info['metadata']['accuracy'])
+    else:
+        model_loaded_gauge.set(0)
+    
+    # Generate Prometheus metrics
+    return Response(
+        content=generate_latest(registry),
+        media_type=CONTENT_TYPE_LATEST
+    )
 
 
 # Error handlers

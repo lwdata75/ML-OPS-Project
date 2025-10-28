@@ -469,3 +469,56 @@ if __name__ == "__main__":
     # Test MLflow connection
     tracker = MLflowTracker()
     logger.info("MLflow tracker initialized successfully")
+
+
+def register_model_version(run_id: str, model_name: str, metrics: Dict) -> int:
+    """
+    Register a model version in MLflow Model Registry.
+    
+    Args:
+        run_id: MLflow run ID
+        model_name: Name of the model
+        metrics: Model metrics
+        
+    Returns:
+        Model version number
+    """
+    try:
+        import mlflow
+        from mlflow.tracking import MlflowClient
+        
+        client = MlflowClient()
+        
+        # Register model
+        model_uri = f"runs:/{run_id}/model"
+        
+        try:
+            # Create registered model if it doesn't exist
+            client.create_registered_model(model_name)
+            logger.info(f"Created registered model: {model_name}")
+        except:
+            logger.info(f"Model {model_name} already exists")
+        
+        # Create model version
+        model_version = client.create_model_version(
+            name=model_name,
+            source=model_uri,
+            run_id=run_id
+        )
+        
+        version = model_version.version
+        
+        # Add description
+        description = f"Validation Accuracy: {metrics.get('val_accuracy', 0):.4f}"
+        client.update_model_version(
+            name=model_name,
+            version=version,
+            description=description
+        )
+        
+        logger.info(f"Registered model version {version} for {model_name}")
+        return version
+        
+    except Exception as e:
+        logger.error(f"Error registering model: {e}")
+        raise

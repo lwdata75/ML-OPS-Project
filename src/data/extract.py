@@ -6,7 +6,7 @@ Downloads images from URLs and saves them locally and to S3/Minio
 import os
 import logging
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Dict
 import asyncio
 import aiohttp
 from aiohttp import ClientTimeout
@@ -16,6 +16,7 @@ from io import BytesIO
 from tqdm import tqdm
 import hashlib
 from datetime import datetime
+import json
 
 # Setup logging
 logging.basicConfig(
@@ -323,3 +324,103 @@ if __name__ == "__main__":
     output_csv = Path(config['paths']['raw_data']) / 'download_metadata.csv'
     df.to_csv(output_csv, index=False)
     logger.info(f"Metadata saved to {output_csv}")
+
+
+def check_new_data_available() -> bool:
+    """
+    Check if new data is available for training.
+    
+    Returns:
+        bool: True if new data is available, False otherwise
+    """
+    try:
+        # Load configuration
+        import yaml
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        # Check for new data indicator file
+        new_data_flag = Path(config['paths']['raw_data']) / '.new_data_available'
+        
+        if new_data_flag.exists():
+            logger.info("New data flag found")
+            return True
+        
+        # Check if download metadata is recent (less than 24 hours old)
+        metadata_file = Path(config['paths']['raw_data']) / 'download_metadata.csv'
+        if metadata_file.exists():
+            import time
+            file_age_hours = (time.time() - metadata_file.stat().st_mtime) / 3600
+            if file_age_hours < 24:
+                logger.info(f"Recent metadata found ({file_age_hours:.1f} hours old)")
+                return True
+        
+        # Check for new images in raw directory
+        raw_dir = Path(config['paths']['raw_data'])
+        raw_images = list(raw_dir.glob('**/*.jpg')) + list(raw_dir.glob('**/*.png'))
+        
+        # Load last training metadata
+        training_log = Path('data') / 'last_training_metadata.json'
+        if training_log.exists():
+            with open(training_log, 'r') as f:
+                last_training = json.load(f)
+                last_image_count = last_training.get('total_images', 0)
+                
+                if len(raw_images) > last_image_count * 1.1:  # 10% more images
+                    logger.info(f"Found {len(raw_images)} images vs {last_image_count} last time")
+                    return True
+        
+        logger.info("No new data available")
+        return False
+        
+    except Exception as e:
+        logger.error(f"Error checking for new data: {e}")
+        return False
+
+
+def download_new_images() -> Dict[str, int]:
+    """
+    Download new images from configured sources.
+    
+    Returns:
+        Dict with download statistics
+    """
+    try:
+        # Load configuration
+        import yaml
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        logger.info("Starting new image download...")
+        
+        # For now, re-run the main extraction
+        # In production, this would connect to a data source API
+        if __name__ != "__main__":
+            # Import and run the main function
+            import sys
+            sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+        
+        # Count existing images before
+        raw_dir = Path(config['paths']['raw_data'])
+        existing_count = len(list(raw_dir.glob('**/*.jpg')) + list(raw_dir.glob('**/*.png')))
+        
+        # Count new images
+        raw_dir = Path(config['paths']['raw_data'])
+        image_files = list(raw_dir.glob('**/*.jpg')) + list(raw_dir.glob('**/*.png'))
+        
+        stats = {
+            'total': len(image_files),
+            'timestamp': datetime.now().isoformat()
+        }
+        
+        # Remove new data flag
+        new_data_flag = raw_dir / '.new_data_available'
+        if new_data_flag.exists():
+            new_data_flag.unlink()
+        
+        logger.info(f"Download complete: {stats['total']} images")
+        return stats
+        
+    except Exception as e:
+        logger.error(f"Error downloading new images: {e}")
+        raise

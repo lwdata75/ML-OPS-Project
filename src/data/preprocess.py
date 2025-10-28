@@ -428,3 +428,76 @@ if __name__ == "__main__":
     )
     
     logger.info("Preprocessing pipeline completed successfully")
+
+
+def validate_images() -> Dict:
+    """
+    Validate image quality and correctness for Airflow pipeline.
+    
+    Returns:
+        Dictionary with validation results
+    """
+    try:
+        import yaml
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        raw_dir = Path(config['paths']['raw_data'])
+        image_files = list(raw_dir.glob('**/*.jpg')) + list(raw_dir.glob('**/*.png'))
+        
+        valid_count = 0
+        invalid_count = 0
+        
+        for img_path in image_files:
+            try:
+                with Image.open(img_path) as img:
+                    img.verify()
+                    valid_count += 1
+            except Exception:
+                invalid_count += 1
+        
+        total = len(image_files)
+        valid_ratio = valid_count / total if total > 0 else 0
+        
+        results = {
+            'total_images': total,
+            'valid_images': valid_count,
+            'invalid_images': invalid_count,
+            'valid_ratio': valid_ratio
+        }
+        
+        logger.info(f"Validation: {valid_count}/{total} valid images ({valid_ratio:.2%})")
+        return results
+        
+    except Exception as e:
+        logger.error(f"Error validating images: {e}")
+        raise
+
+
+def preprocess_all_images() -> int:
+    """
+    Preprocess all images for Airflow pipeline.
+    
+    Returns:
+        Number of successfully preprocessed images
+    """
+    try:
+        import yaml
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        # Run preprocessing pipeline
+        splits = preprocess_pipeline(
+            metadata_csv=f"{config['paths']['raw_data']}/download_metadata.csv",
+            output_dir=config['paths']['processed_data'],
+            config=config
+        )
+        
+        total_processed = len(splits['train']) + len(splits['val']) + len(splits['test'])
+        logger.info(f"Preprocessed {total_processed} images successfully")
+        
+        return total_processed
+        
+    except Exception as e:
+        logger.error(f"Error preprocessing images: {e}")
+        raise

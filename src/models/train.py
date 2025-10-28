@@ -353,3 +353,163 @@ if __name__ == "__main__":
     
     # Train model
     model_path, metrics = train_model(args.config)
+
+
+def train_model_with_mlflow(epochs: int = 10, batch_size: int = 32, learning_rate: float = 0.001):
+    """
+    Train model with MLflow tracking for Airflow pipeline.
+    
+    Args:
+        epochs: Number of training epochs
+        batch_size: Batch size
+        learning_rate: Learning rate
+        
+    Returns:
+        Tuple of (run_id, metrics)
+    """
+    try:
+        import mlflow
+        import yaml
+        
+        # Load config
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        # Update config with parameters
+        config['model']['epochs'] = epochs
+        config['data_processing']['batch_size'] = batch_size
+        config['model']['learning_rate'] = learning_rate
+        
+        # Initialize trainer
+        trainer = ModelTrainer(config)
+        
+        # Start MLflow run
+        mlflow.set_tracking_uri(config.get('mlflow', {}).get('tracking_uri', 'http://localhost:5000'))
+        mlflow.set_experiment("plant-classification-retraining")
+        
+        with mlflow.start_run() as run:
+            # Log parameters
+            mlflow.log_params({
+                'architecture': config['model']['architecture'],
+                'epochs': epochs,
+                'batch_size': batch_size,
+                'learning_rate': learning_rate,
+                'image_size': config['data_processing']['image_size']
+            })
+            
+            # Prepare data
+            dls = trainer.prepare_data()
+            
+            # Create learner
+            learn = trainer.create_learner(dls)
+            
+            # Train model
+            logger.info("Starting training with MLflow tracking...")
+            recorder = trainer.train(learn, epochs=epochs, lr=learning_rate)
+            
+            # Evaluate
+            metrics = trainer.evaluate(learn)
+            
+            # Log metrics
+            mlflow.log_metrics(metrics)
+            
+            # Save model
+            model_path, metadata_path = trainer.save_model(learn, metrics)
+            
+            # Log model to MLflow (using pickle for FastAI)
+            mlflow.log_artifact(str(model_path), "model")
+            
+            # Log artifacts
+            mlflow.log_artifact(str(metadata_path))
+            
+            run_id = run.info.run_id
+            logger.info(f"MLflow Run ID: {run_id}")
+            logger.info(f"Training completed successfully")
+            
+            return run_id, metrics
+            
+    except Exception as e:
+        logger.error(f"Error training model with MLflow: {e}")
+        raise
+
+
+def evaluate_model() -> Dict:
+    """
+    Evaluate the current model for Airflow pipeline.
+    
+    Returns:
+        Dictionary with detailed metrics
+    """
+    try:
+        from fastai.vision.all import load_learner
+        import yaml
+        
+        with open('configs/config.yaml', 'r') as f:
+            config = yaml.safe_load(f)
+        
+        # Load model
+        model_path = Path('models') / 'plant_classifier_final.pkl'
+        learn = load_learner(model_path, cpu=True)
+        
+        # Evaluate on test set
+        test_csv = Path(config['paths']['splits']) / 'test.csv'
+        test_df = pd.read_csv(test_csv)
+        
+        # Get predictions
+        predictions = []
+        actuals = []
+        
+        for idx, row in test_df.iterrows():
+            img_path = row['processed_path']
+            actual_label = row['label']
+            
+            pred_class, pred_idx, probs = learn.predict(img_path)
+            predictions.append(str(pred_class))
+            actuals.append(actual_label)
+        
+        # Calculate metrics
+        from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+        
+        accuracy = accuracy_score(actuals, predictions)
+        precision = precision_score(actuals, predictions, average='weighted')
+        recall = recall_score(actuals, predictions, average='weighted')
+        f1 = f1_score(actuals, predictions, average='weighted')
+        
+        metrics = {
+            'test_accuracy': float(accuracy),
+            'test_precision': float(precision),
+            'test_recall': float(recall),
+            'test_f1_score': float(f1),
+            'test_size': len(test_df)
+        }
+        
+        logger.info(f"Detailed evaluation complete: {metrics}")
+        return metrics
+        
+    except Exception as e:
+        logger.error(f"Error evaluating model: {e}")
+        raise
+
+
+def get_production_metrics() -> Dict:
+    """
+    Get metrics from the current production model.
+    
+    Returns:
+        Dictionary with production model metrics
+    """
+    try:
+        models_dir = Path('models')
+        metadata_file = models_dir / 'plant_classifier_final_metadata.json'
+        
+        if metadata_file.exists():
+            with open(metadata_file, 'r') as f:
+                metadata = json.load(f)
+                return metadata.get('metrics', {'val_accuracy': 0.0})
+        else:
+            logger.warning("No production model metadata found")
+            return {'val_accuracy': 0.0}
+            
+    except Exception as e:
+        logger.error(f"Error getting production metrics: {e}")
+        return {'val_accuracy': 0.0}

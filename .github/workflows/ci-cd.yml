@@ -1,16 +1,26 @@
-name: Build and Deploy API
+name: Build and Deploy API (Disabled)
+
+# This workflow is disabled - use ml-pipeline-ci.yml instead
+# To re-enable, uncomment the 'on:' section below
 
 on:
-  push:
-    branches: [ main ]
-    paths:
-      - 'src/**'
-      - 'models/**'
-      - 'requirements.docker.txt'
-      - 'Dockerfile'
-      - 'k8s/**'
-      - '.github/workflows/ci-cd.yml'
   workflow_dispatch:
+    inputs:
+      confirm_run:
+        description: 'Type "run" to execute this workflow'
+        required: true
+        default: ''
+
+# Disabled auto-trigger on push:
+#   push:
+#     branches: [ main ]
+#     paths:
+#       - 'src/**'
+#       - 'models/**'
+#       - 'requirements.docker.txt'
+#       - 'Dockerfile'
+#       - 'k8s/**'
+#       - '.github/workflows/ci-cd.yml'
 
 env:
   REGISTRY: ghcr.io

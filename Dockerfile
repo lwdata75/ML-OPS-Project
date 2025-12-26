@@ -1,5 +1,5 @@
 # Multi-stage build for optimized image
-FROM python:3.9-slim AS builder
+FROM python:3.14-slim AS builder
 
 # Set working directory
 WORKDIR /app
@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir --user \
 RUN pip install --no-cache-dir --user -r requirements.txt
 
 # Final stage
-FROM python:3.9-slim
+FROM python:3.14-slim
 
 # Set working directory
 WORKDIR /app
